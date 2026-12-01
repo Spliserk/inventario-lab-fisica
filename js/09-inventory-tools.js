@@ -24,6 +24,119 @@ function exportCSV() {
 }
 
 // ═══════════════════════════════════════
+//  EXPORT FORMATO INSTITUCIONAL
+// ───────────────────────────────────────
+//  Exporta el inventario del laboratorio actual (materiales + equipos) con
+//  las columnas del registro institucional de activos:
+//  PLACA · CANTIDAD · DESCRIPCIÓN · CÓDIGO GRUPO ACTIVO · TERCERO A CARGO ·
+//  UNIDAD · UBICADO · FALTA · OBSERVACIÓN · ESTADO
+//  UNIDAD y TERCERO A CARGO se toman del laboratorio (configurables).
+// ═══════════════════════════════════════
+const INST_HEADERS = ["PLACA","CANTIDAD","DESCRIPCIÓN","CÓDIGO GRUPO ACTIVO","TERCERO A CARGO","UNIDAD","UBICADO","FALTA","OBSERVACIÓN","ESTADO"];
+const INST_ESTADO = { "Presente":"Bueno", "Desgastado":"Regular", "Dañado":"Dañado", "No Préstamo":"Bueno", "Faltante":"Dañado", "Prestado":"Bueno" };
+
+function institucionalRows() {
+  const lab = laboratorios.find(l => l.id === currentLabId) || {};
+  const unidad = lab.unidad || "";
+  const tercero = lab.terceroACargo || "";
+  const ubicado = (lab.name || "").toUpperCase();
+  // Todos los ítems del lab actual (materiales + equipos)
+  return (items || []).map(i => {
+    const placa = String(i.placa || "").replace(/\D/g, "");
+    const codigo = placa ? placa.slice(0, 11) : "";
+    const obs = [i.brand, i.observations].filter(Boolean).join(" / ");
+    const estado = INST_ESTADO[i.status] || "Bueno";
+    const falta = i.status === "Faltante" ? "SÍ" : "";
+    return [placa, i.quantity || 1, (i.name || "").toUpperCase(), codigo, tercero, unidad, ubicado, falta, obs, estado];
+  });
+}
+
+function institucionalFileName(ext) {
+  const lab = laboratorios.find(l => l.id === currentLabId) || {};
+  const slug = (lab.name || "inventario").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `${(lab.unidad || "INVENTARIO")} - ${slug} - ${new Date().toISOString().slice(0,10)}.${ext}`;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function exportInstitucionalCSV() {
+  const rows = institucionalRows();
+  const e = s => '"' + String(s == null ? "" : s).replace(/"/g, '""') + '"';
+  let csv = "﻿" + INST_HEADERS.map(e).join(",") + "\n";
+  rows.forEach(r => { csv += r.map(e).join(",") + "\n"; });
+  downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8;" }), institucionalFileName("csv"));
+  toast("CSV institucional exportado (" + rows.length + " ítems)");
+}
+
+async function exportInstitucionalXLSX() {
+  if (typeof XLSX === "undefined") {
+    toast("Preparando Excel…");
+    await ensureXlsxLib();
+    if (typeof XLSX === "undefined") { toast("No se pudo cargar el módulo de Excel (sin conexión)"); return; }
+  }
+  const lab = laboratorios.find(l => l.id === currentLabId) || {};
+  const rows = institucionalRows();
+  // Diseño del documento institucional (columna A vacía, título, REPORTE, encabezados en fila 4)
+  const aoa = [];
+  aoa.push([]);
+  aoa.push(["", (lab.unidad || "INVENTARIO")]);
+  aoa.push(["", "", "", "", "", "", "", "REPORTE"]);
+  aoa.push(["", ...INST_HEADERS]);
+  rows.forEach(r => aoa.push(["", ...r]));
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  // Anchos de columna aproximados (A vacía + 10 columnas)
+  ws["!cols"] = [{wch:3},{wch:20},{wch:9},{wch:36},{wch:18},{wch:34},{wch:18},{wch:22},{wch:8},{wch:28},{wch:10}];
+
+  const thin = { style:"thin", color:{rgb:"BFBFBF"} };
+  const border = { top:thin, bottom:thin, left:thin, right:thin };
+  // Título
+  if (ws["B2"]) ws["B2"].s = { font:{ bold:true, sz:14 } };
+  if (ws["H3"]) ws["H3"].s = { font:{ bold:true, color:{rgb:"666666"} } };
+  // Encabezados (fila 4, columnas B..K)
+  for (let c = 1; c <= 10; c++) {
+    const addr = XLSX.utils.encode_cell({ r:3, c });
+    if (ws[addr]) ws[addr].s = { font:{ bold:true, color:{rgb:"FFFFFF"} }, fill:{ fgColor:{rgb:"1A73E8"} }, alignment:{ horizontal:"center", vertical:"center", wrapText:true }, border };
+  }
+  // Bordes en las celdas de datos
+  for (let r = 4; r < 4 + rows.length; r++) {
+    for (let c = 1; c <= 10; c++) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      if (ws[addr]) ws[addr].s = { border, alignment:{ vertical:"center", wrapText:true } };
+    }
+  }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Inventario");
+  const out = XLSX.write(wb, { bookType:"xlsx", type:"array" });
+  downloadBlob(new Blob([out], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), institucionalFileName("xlsx"));
+  toast("Excel institucional exportado (" + rows.length + " ítems)");
+}
+
+// Carga perezosa de la librería de Excel (xlsx-js-style) solo cuando se necesita.
+function ensureXlsxLib() {
+  return new Promise((resolve) => {
+    if (typeof XLSX !== "undefined") return resolve();
+    let s = document.getElementById("xlsxLib");
+    if (!s) {
+      s = document.createElement("script");
+      s.id = "xlsxLib";
+      s.src = "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js";
+      document.head.appendChild(s);
+    }
+    s.addEventListener("load", () => resolve());
+    s.addEventListener("error", () => resolve());
+    // Si ya estaba cargada pero XLSX aún no está, resolver igual tras un momento.
+    setTimeout(resolve, 8000);
+  });
+}
+
+// ═══════════════════════════════════════
 //  MOBILE
 // ═══════════════════════════════════════
 function toggleMobile() {

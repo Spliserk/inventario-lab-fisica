@@ -594,6 +594,8 @@ function updateRoleUI() {
           <button class="footer-drawer-item" onclick="openAuditLog()">📜 Historial</button>
           <div class="footer-drawer-sep"></div>
           <button class="footer-drawer-item" onclick="exportCSV()">📊 Exportar CSV</button>
+          <button class="footer-drawer-item" onclick="exportInstitucionalXLSX()">🏛️ Exportar institucional (Excel)</button>
+          <button class="footer-drawer-item" onclick="exportInstitucionalCSV()">🏛️ Exportar institucional (CSV)</button>
           <button class="footer-drawer-item" onclick="importBackup()">📥 Importar</button>
           <button class="footer-drawer-item" onclick="exportBackup()">💾 Backup</button>
           <button class="footer-drawer-item" onclick="printInventory()">🖨 Imprimir</button>
@@ -617,6 +619,8 @@ function updateRoleUI() {
           <button class="footer-drawer-item" onclick="openAuditLog()">📜 Historial</button>
           <div class="footer-drawer-sep"></div>
           <button class="footer-drawer-item" onclick="exportCSV()">📊 Exportar CSV</button>
+          <button class="footer-drawer-item" onclick="exportInstitucionalXLSX()">🏛️ Exportar institucional (Excel)</button>
+          <button class="footer-drawer-item" onclick="exportInstitucionalCSV()">🏛️ Exportar institucional (CSV)</button>
           <button class="footer-drawer-item" onclick="importBackup()">📥 Importar</button>
           <button class="footer-drawer-item" onclick="exportBackup()">💾 Backup</button>
           <button class="footer-drawer-item" onclick="printInventory()">🖨 Imprimir</button>

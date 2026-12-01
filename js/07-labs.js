@@ -129,7 +129,7 @@ async function renderLabsPanel() {
               <details class="user-menu">
                 <summary class="user-action" title="Más acciones"><span class="mi">more_vert</span></summary>
                 <div class="user-menu-popover" role="menu">
-                  <button class="user-menu-item" role="menuitem" onclick="this.closest('details').open=false;editLab('${esc(lab.id)}','${esc(lab.name)}','${esc(lab.code||"")}','${esc(lab.loanType||"dia")}')"><span class="mi">edit</span>Editar</button>
+                  <button class="user-menu-item" role="menuitem" onclick="this.closest('details').open=false;editLab('${esc(lab.id)}')"><span class="mi">edit</span>Editar</button>
                   ${lab.id !== 'lab_fisica' ? `<button class="user-menu-item danger" role="menuitem" onclick="this.closest('details').open=false;deleteLabFromSystem('${esc(lab.id)}','${esc(lab.name)}')"><span class="mi">delete</span>Eliminar</button>` : ''}
                 </div>
               </details>
@@ -158,6 +158,8 @@ function openAddLabModal() {
           <option value="hora">Por hora (fecha y hora de devolución)</option>
         </select>
       </div>
+      <div class="fg"><label for="f-labunidad">Unidad (formato institucional)</label><input id="f-labunidad" placeholder="Ej: CIENCIAS BASICAS"></div>
+      <div class="fg"><label for="f-labtercero">Tercero a cargo (formato institucional)</label><input id="f-labtercero" placeholder="Ej: 74381422-DIEGO ALEXANDER PITA PEDRAZA"></div>
     </div>
     <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-accent" onclick="saveNewLab()">Crear</button></div>`;
   document.getElementById("modalBg").hidden = false;
@@ -168,6 +170,8 @@ async function saveNewLab() {
   const code = document.getElementById("f-labcode").value.trim();
   const loanTypeEl = document.getElementById("f-labloan");
   const loanType = loanTypeEl ? loanTypeEl.value : "dia";
+  const unidad = (document.getElementById("f-labunidad").value || "").trim();
+  const terceroACargo = (document.getElementById("f-labtercero").value || "").trim();
   if (!name) { toast("Ingrese un nombre"); return; }
   if (!firestoreReady) { toast("Sin conexión"); return; }
   try {
@@ -179,6 +183,8 @@ async function saveNewLab() {
       name: name,
       code: code || "",
       loanType: loanType,
+      unidad: unidad,
+      terceroACargo: terceroACargo,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       createdBy: userName
     });
@@ -210,19 +216,22 @@ async function saveNewLab() {
   }
 }
 
-function editLab(labId, currentName, currentCode, currentLoanType) {
-  const lt = currentLoanType || "dia";
+function editLab(labId) {
+  const lab = laboratorios.find(l => l.id === labId) || {};
+  const lt = lab.loanType || "dia";
   document.getElementById("modalBox").innerHTML = `
     <div class="modal-head"><h2>Editar laboratorio</h2><button class="modal-x" onclick="closeModal()" aria-label="Cerrar">&times;</button></div>
     <div class="modal-body">
-      <div class="fg"><label for="f-labname">Nombre</label><input id="f-labname" value="${esc(currentName)}"></div>
-      <div class="fg"><label for="f-labcode">Código</label><input id="f-labcode" value="${esc(currentCode)}" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9-_]/g,'')"></div>
+      <div class="fg"><label for="f-labname">Nombre</label><input id="f-labname" value="${esc(lab.name||"")}"></div>
+      <div class="fg"><label for="f-labcode">Código</label><input id="f-labcode" value="${esc(lab.code||"")}" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9-_]/g,'')"></div>
       <div class="fg"><label for="f-labloan">Tipo de préstamo</label>
         <select id="f-labloan" style="padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-alt);color:var(--text);font-size:14px;font-family:var(--body)">
           <option value="dia" ${lt==="dia"?"selected":""}>Por día (fecha de devolución)</option>
           <option value="hora" ${lt==="hora"?"selected":""}>Por hora (fecha y hora de devolución)</option>
         </select>
       </div>
+      <div class="fg"><label for="f-labunidad">Unidad (formato institucional)</label><input id="f-labunidad" value="${esc(lab.unidad||"")}" placeholder="Ej: CIENCIAS BASICAS"></div>
+      <div class="fg"><label for="f-labtercero">Tercero a cargo (formato institucional)</label><input id="f-labtercero" value="${esc(lab.terceroACargo||"")}" placeholder="Ej: 74381422-DIEGO ALEXANDER PITA PEDRAZA"></div>
     </div>
     <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-accent" onclick="doSaveLab('${esc(labId)}')">Guardar</button></div>`;
   document.getElementById("modalBg").hidden = false;
@@ -233,9 +242,11 @@ async function doSaveLab(labId) {
   const code = document.getElementById("f-labcode").value.trim();
   const loanTypeEl = document.getElementById("f-labloan");
   const loanType = loanTypeEl ? loanTypeEl.value : "dia";
+  const unidad = (document.getElementById("f-labunidad").value || "").trim();
+  const terceroACargo = (document.getElementById("f-labtercero").value || "").trim();
   if (!name) { toast("Ingrese un nombre"); return; }
   try {
-    await db.collection("laboratorios").doc(labId).update({ name, code, loanType });
+    await db.collection("laboratorios").doc(labId).update({ name, code, loanType, unidad, terceroACargo });
     closeModal();
     toast("Laboratorio actualizado");
     await loadLaboratorios();

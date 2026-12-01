@@ -4,7 +4,7 @@
 //  Los datos de Firestore NO se cachean aquí: Firestore ya tiene su propia
 //  persistencia offline. Sube la versión del CACHE para forzar actualización.
 // ═══════════════════════════════════════════════════════════════════
-const CACHE = "appinv-v2";
+const CACHE = "appinv-v3";
 const SHELL = [
   "./",
   "./index.html",
@@ -75,22 +75,9 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Mismo origen (iconos, manifest): cache-first.
-  if (url.origin === self.location.origin) {
-    e.respondWith(
-      caches.match(req).then((cached) =>
-        cached ||
-        fetch(req).then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
-        })
-      )
-    );
-    return;
-  }
-
-  // Terceros estáticos (fuentes de Google, SDK de Firebase): stale-while-revalidate.
+  // Mismo origen (js/css/iconos/manifest) y terceros estáticos (fuentes, SDK,
+  // librería de Excel): stale-while-revalidate. Sirve rápido desde caché y
+  // actualiza en segundo plano, así los cambios de código llegan sin bloquear.
   e.respondWith(
     caches.match(req).then((cached) => {
       const fetchP = fetch(req)

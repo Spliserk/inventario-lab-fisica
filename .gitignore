@@ -10,6 +10,12 @@ scripts/node_modules/
 scripts/package-lock.json
 scripts/package.json
 
+# Datos privados / documentos institucionales (no publicar en el repo público)
+*.xlsx
+*.xls
+*.xlsb
+scripts/*.json
+
 # Sistema
 .DS_Store
 Thumbs.db
